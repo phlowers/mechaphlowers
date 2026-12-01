@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import warnings
 from copy import deepcopy
 
 import numpy as np
@@ -18,7 +17,6 @@ from mechaphlowers.core.geometry.points import (
     SparsePoints,
     compute_new_frame,
 )
-from mechaphlowers.entities.errors import GroupPointsWarning
 
 
 class GroupPoints:
@@ -31,7 +29,9 @@ class GroupPoints:
         obstacles: SparsePoints | None = None,
         additional_points: SparsePoints | None = None,
         distances: dict[str, dict[int, DistanceResult]] | None = None,
-        virtual_supports_list: list[int] | None = None,
+        virtual_supports_overlay: dict | None = None,
+        virtual_supports: Points | None = None,
+        virtual_insulators: Points | None = None,
     ):
         self.line_angle = line_angle
         self.spans = spans
@@ -42,13 +42,15 @@ class GroupPoints:
         # dictionary of DistanceResult (result of get_distances_from_obstacles)
         self.distances = distances
         self.current_frame = -1
-        self.virtual_supports_list = (
-            virtual_supports_list if virtual_supports_list is not None else []
+        self.virtual_supports_overlay = (
+            virtual_supports_overlay
+            if virtual_supports_overlay is not None
+            else {}
         )
         # indicates if merge_virtual_supports already has been run before
         self._has_vs_merged = False
-        self.virtual_supports: Points | None = None
-        self.virtual_insulators: Points | None = None
+        self.virtual_supports = virtual_supports
+        self.virtual_insulators = virtual_insulators
 
     @property
     def all_points(self) -> dict[str, PointsT]:
@@ -80,72 +82,72 @@ class GroupPoints:
                 result_dict[name] = points
         return result_dict
 
-    def all_points_virtual_separated(self) -> dict[str, PointsT]:
-        """Same than all_points, but spans with virtual supports are merged
+    # def all_points_virtual_separated(self) -> dict[str, PointsT]:
+    #     """Same than all_points, but spans with virtual supports are merged
 
-        {
-            "spans": self.spans,
-            "supports": self.supports,
-            "insulators": self.insulators,
-            "obstacles": self.obstacles,
-            "additional_points": self.additional_points,
-            "virtual_supports": virtual_supports,
-            "virtual_insulators": virtual_insulators,
-        }
-        """
-        warnings.warn(
-            "Use merge_virtual_supports() instead. Will be deprecated next release.",
-            category=DeprecationWarning,
-        )
-        result_dict = deepcopy(self.all_points)  # type: ignore[arg-type]
-        if len(self.virtual_supports_list) > 0:
-            # careful to indices
-            spans_coords = result_dict["spans"].coords
-            # virtual_supports_array are the indices of the virtual supports BEFORE adding them
-            # true indices are the position of the virtual supports AFTER adding them
-            true_indices_vs = (
-                np.array(sorted(self.virtual_supports_list), dtype=int)
-                + np.array(range(len(self.virtual_supports_list)))
-                + 1
-            )
-            for span_index in true_indices_vs:
-                extracted_spans = np.take(
-                    spans_coords, [span_index - 1, span_index], axis=0
-                )
-                new_span = extracted_spans.reshape(
-                    1, extracted_spans.shape[1] * 2, 3
-                )
-                # Take one value every two points, for adjusting array length
-                # The point of the virtual support will always be taken, because this point is duplicated
-                new_span_resized = new_span[0][::2]
-                # But we need the last point because it is the attachement point
-                new_span_resized[-1] = new_span[0][-1]
-                spans_coords[span_index - 1] = new_span_resized
-                # add new span, and remove the useless one
-            modified_spans_coords = np.delete(
-                spans_coords, true_indices_vs, axis=0
-            )
-            result_dict["spans"] = Points(modified_spans_coords)  # type: ignore[assignment]
+    #     {
+    #         "spans": self.spans,
+    #         "supports": self.supports,
+    #         "insulators": self.insulators,
+    #         "obstacles": self.obstacles,
+    #         "additional_points": self.additional_points,
+    #         "virtual_supports": virtual_supports,
+    #         "virtual_insulators": virtual_insulators,
+    #     }
+    #     """
+    #     warnings.warn(
+    #         "Use merge_virtual_supports() instead. Will be deprecated next release.",
+    #         category=DeprecationWarning,
+    #     )
+    #     result_dict = deepcopy(self.all_points)  # type: ignore[arg-type]
+    #     if len(self.virtual_supports_overlay) > 0:
+    #         # careful to indices
+    #         spans_coords = result_dict["spans"].coords
+    #         # virtual_supports_array are the indices of the virtual supports BEFORE adding them
+    #         # true indices are the position of the virtual supports AFTER adding them
+    #         true_indices_vs = (
+    #             np.array(sorted(self.virtual_supports_overlay), dtype=int)
+    #             + np.array(range(len(self.virtual_supports_overlay)))
+    #             + 1
+    #         )
+    #         for span_index in true_indices_vs:
+    #             extracted_spans = np.take(
+    #                 spans_coords, [span_index - 1, span_index], axis=0
+    #             )
+    #             new_span = extracted_spans.reshape(
+    #                 1, extracted_spans.shape[1] * 2, 3
+    #             )
+    #             # Take one value every two points, for adjusting array length
+    #             # The point of the virtual support will always be taken, because this point is duplicated
+    #             new_span_resized = new_span[0][::2]
+    #             # But we need the last point because it is the attachement point
+    #             new_span_resized[-1] = new_span[0][-1]
+    #             spans_coords[span_index - 1] = new_span_resized
+    #             # add new span, and remove the useless one
+    #         modified_spans_coords = np.delete(
+    #             spans_coords, true_indices_vs, axis=0
+    #         )
+    #         result_dict["spans"] = Points(modified_spans_coords)  # type: ignore[assignment]
 
-            supports_coords = result_dict["supports"].coords
-            deleted_supports_coords = np.delete(
-                supports_coords, true_indices_vs, axis=0
-            )
-            result_dict["supports"] = Points(deleted_supports_coords)  # type: ignore[assignment]
-            virtual_supports_coords = supports_coords[true_indices_vs]
-            result_dict["virtual_supports"] = Points(virtual_supports_coords)  # type: ignore[assignment]
+    #         supports_coords = result_dict["supports"].coords
+    #         deleted_supports_coords = np.delete(
+    #             supports_coords, true_indices_vs, axis=0
+    #         )
+    #         result_dict["supports"] = Points(deleted_supports_coords)  # type: ignore[assignment]
+    #         virtual_supports_coords = supports_coords[true_indices_vs]
+    #         result_dict["virtual_supports"] = Points(virtual_supports_coords)  # type: ignore[assignment]
 
-            insulators_coords = result_dict["insulators"].coords
-            deleted_insulators_coords = np.delete(
-                insulators_coords, true_indices_vs, axis=0
-            )
-            result_dict["insulators"] = Points(deleted_insulators_coords)  # type: ignore[assignment]
-            virtual_insulators_coords = insulators_coords[true_indices_vs]
-            result_dict["virtual_insulators"] = Points(  # type: ignore[assignment]
-                virtual_insulators_coords
-            )
+    #         insulators_coords = result_dict["insulators"].coords
+    #         deleted_insulators_coords = np.delete(
+    #             insulators_coords, true_indices_vs, axis=0
+    #         )
+    #         result_dict["insulators"] = Points(deleted_insulators_coords)  # type: ignore[assignment]
+    #         virtual_insulators_coords = insulators_coords[true_indices_vs]
+    #         result_dict["virtual_insulators"] = Points(  # type: ignore[assignment]
+    #             virtual_insulators_coords
+    #         )
 
-        return result_dict  # type: ignore[return-value]
+    #     return result_dict  # type: ignore[return-value]
 
     def get_aspect_ratio(
         self,
@@ -162,102 +164,102 @@ class GroupPoints:
             z_scale=z_scale,
         )
 
-    def merge_virtual_supports(self) -> GroupPoints:
-        """Returns a new GroupPoints object.
+    # def merge_virtual_supports(self) -> GroupPoints:
+    #     """Returns a new GroupPoints object.
 
-        Spans with virtual supports are considered as only one span.
+    #     Spans with virtual supports are considered as only one span.
 
-        Modifies `spans`, `insulators`, `supports`, `line_angle`
+    #     Modifies `spans`, `insulators`, `supports`, `line_angle`
 
-        Adds `virtual_insulators` and `virtual_supports` attributes.
+    #     Adds `virtual_insulators` and `virtual_supports` attributes.
 
-        Automatically changes frame if original current_frame is on a virtual_support frame
-        """
+    #     Automatically changes frame if original current_frame is on a virtual_support frame
+    #     """
 
-        new_group_points = deepcopy(self)
-        if self._has_vs_merged:
-            warnings.warn(
-                "Virtual supports already merged. Did not change Points objects",
-                category=GroupPointsWarning,
-            )
-        elif len(self.virtual_supports_list) > 0:
-            # virtual_supports_array are the indices of the virtual supports BEFORE adding them
-            # true indices are the position of the virtual supports AFTER adding them
-            true_indices_vs = (
-                np.array(sorted(self.virtual_supports_list), dtype=int)
-                + np.array(range(len(self.virtual_supports_list)))
-                + 1
-            )
-            # Changing frame to avoid coordinate miscaculations
-            if self.current_frame in true_indices_vs:
-                new_group_points = new_group_points.change_frame(
-                    frame_index=self.current_frame - 1
-                )
-            spans_coords = new_group_points.spans.coords.copy()  # type: ignore[union-attr]
-            # Spans
-            modified_spans_coords = self._reformat_spans_virtual_supports(
-                spans_coords, true_indices_vs
-            )
-            new_group_points.spans = Points(modified_spans_coords)
+    #     new_group_points = deepcopy(self)
+    #     if self._has_vs_merged:
+    #         warnings.warn(
+    #             "Virtual supports already merged. Did not change Points objects",
+    #             category=GroupPointsWarning,
+    #         )
+    #     elif len(self.virtual_supports_overlay) > 0:
+    #         # virtual_supports_array are the indices of the virtual supports BEFORE adding them
+    #         # true indices are the position of the virtual supports AFTER adding them
+    #         true_indices_vs = (
+    #             np.array(sorted(self.virtual_supports_overlay), dtype=int)
+    #             + np.array(range(len(self.virtual_supports_overlay)))
+    #             + 1
+    #         )
+    #         # Changing frame to avoid coordinate miscaculations
+    #         if self.current_frame in true_indices_vs:
+    #             new_group_points = new_group_points.change_frame(
+    #                 frame_index=self.current_frame - 1
+    #             )
+    #         spans_coords = new_group_points.spans.coords.copy()  # type: ignore[union-attr]
+    #         # Spans
+    #         modified_spans_coords = self._reformat_spans_virtual_supports(
+    #             spans_coords, true_indices_vs
+    #         )
+    #         new_group_points.spans = Points(modified_spans_coords)
 
-            # Supports
-            supports_coords = new_group_points.supports.coords  # type: ignore[union-attr]
-            deleted_supports_coords = np.delete(
-                supports_coords, true_indices_vs, axis=0
-            )
-            new_group_points.supports = Points(deleted_supports_coords)
+    #         # Supports
+    #         supports_coords = new_group_points.supports.coords  # type: ignore[union-attr]
+    #         deleted_supports_coords = np.delete(
+    #             supports_coords, true_indices_vs, axis=0
+    #         )
+    #         new_group_points.supports = Points(deleted_supports_coords)
 
-            # Insulators
-            insulators_coords = new_group_points.insulators.coords  # type: ignore[union-attr]
-            deleted_insulators_coords = np.delete(
-                insulators_coords, true_indices_vs, axis=0
-            )
-            new_group_points.insulators = Points(deleted_insulators_coords)
+    #         # Insulators
+    #         insulators_coords = new_group_points.insulators.coords  # type: ignore[union-attr]
+    #         deleted_insulators_coords = np.delete(
+    #             insulators_coords, true_indices_vs, axis=0
+    #         )
+    #         new_group_points.insulators = Points(deleted_insulators_coords)
 
-            # Add virtual supports and insulators
-            virtual_supports_coords = supports_coords[true_indices_vs]
-            new_group_points.virtual_supports = Points(virtual_supports_coords)
-            virtual_insulators_coords = insulators_coords[true_indices_vs]
-            new_group_points.virtual_insulators = Points(
-                virtual_insulators_coords
-            )
+    #         # Add virtual supports and insulators
+    #         virtual_supports_coords = supports_coords[true_indices_vs]
+    #         new_group_points.virtual_supports = Points(virtual_supports_coords)
+    #         virtual_insulators_coords = insulators_coords[true_indices_vs]
+    #         new_group_points.virtual_insulators = Points(
+    #             virtual_insulators_coords
+    #         )
 
-            new_group_points.line_angle = np.delete(
-                new_group_points.line_angle, true_indices_vs, axis=0
-            )
-            nb_frame_to_remove = np.sum(
-                true_indices_vs < new_group_points.current_frame
-            )
-            new_group_points.current_frame = (
-                new_group_points.current_frame - nb_frame_to_remove
-            )
-            new_group_points._has_vs_merged = True
-        return new_group_points
+    #         new_group_points.line_angle = np.delete(
+    #             new_group_points.line_angle, true_indices_vs, axis=0
+    #         )
+    #         nb_frame_to_remove = np.sum(
+    #             true_indices_vs < new_group_points.current_frame
+    #         )
+    #         new_group_points.current_frame = (
+    #             new_group_points.current_frame - nb_frame_to_remove
+    #         )
+    #         new_group_points._has_vs_merged = True
+    #     return new_group_points
 
-    def _reformat_spans_virtual_supports(
-        self, spans_coords: np.ndarray, true_indices_vs: np.ndarray
-    ) -> np.ndarray:
-        """Transform spans coords with virtual supports separating spans, into merged spans coords:
-        spans with virtual supports are considered as 1 span (and not 2)
-        """
-        for span_index in true_indices_vs:
-            extracted_spans = np.take(
-                spans_coords, [span_index - 1, span_index], axis=0
-            )
-            new_span = extracted_spans.reshape(
-                1, extracted_spans.shape[1] * 2, 3
-            )
-            # Take one value every two points, for adjusting array length
-            # The point of the virtual support will always be taken, because this point is duplicated
-            new_span_resized = new_span[0][::2]
-            # But we need the last point because it is the attachement point
-            new_span_resized[-1] = new_span[0][-1]
-            spans_coords[span_index - 1] = new_span_resized
-            # add new span, and remove the useless one
-        modified_spans_coords = np.delete(
-            spans_coords, true_indices_vs, axis=0
-        )
-        return modified_spans_coords
+    # def _reformat_spans_virtual_supports(
+    #     self, spans_coords: np.ndarray, true_indices_vs: np.ndarray
+    # ) -> np.ndarray:
+    #     """Transform spans coords with virtual supports separating spans, into merged spans coords:
+    #     spans with virtual supports are considered as 1 span (and not 2)
+    #     """
+    #     for span_index in true_indices_vs:
+    #         extracted_spans = np.take(
+    #             spans_coords, [span_index - 1, span_index], axis=0
+    #         )
+    #         new_span = extracted_spans.reshape(
+    #             1, extracted_spans.shape[1] * 2, 3
+    #         )
+    #         # Take one value every two points, for adjusting array length
+    #         # The point of the virtual support will always be taken, because this point is duplicated
+    #         new_span_resized = new_span[0][::2]
+    #         # But we need the last point because it is the attachement point
+    #         new_span_resized[-1] = new_span[0][-1]
+    #         spans_coords[span_index - 1] = new_span_resized
+    #         # add new span, and remove the useless one
+    #     modified_spans_coords = np.delete(
+    #         spans_coords, true_indices_vs, axis=0
+    #     )
+    #     return modified_spans_coords
 
     # add inplace argument?
     # works correctly now, but maybe is overkill to copy each time

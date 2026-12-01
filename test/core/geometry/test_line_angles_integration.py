@@ -103,7 +103,12 @@ def test_span_lengths_values(
         return create_default_displacement_vector(insulator_length)
 
     coords_calculator = CoordsCalculator(
-        section_array, mock_span_model, mock_cable_loads, get_displacement
+        section_array,
+        mock_span_model,
+        mock_cable_loads,
+        get_displacement,
+        {},
+        section_array.data.line_angle.to_numpy(),
     )
 
     a_chain = coords_calculator.plane.a_chain

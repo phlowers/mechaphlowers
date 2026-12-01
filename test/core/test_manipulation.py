@@ -654,7 +654,7 @@ def test_set_virtual_support_hanging_point_out_of_range(
 
 def test_reset_virtual_support_no_prior(manipulation: Manipulation) -> None:
     manipulation.reset_virtual_support()
-    assert len(manipulation._virtual_support_overlay) == 0
+    assert len(manipulation._virtual_supports_overlay) == 0
 
 
 def test_compute_split_l_ref_without_virtual_support(
@@ -667,23 +667,23 @@ def test_compute_split_l_ref_without_virtual_support(
     assert result is initial_l_ref
 
 
-def test_apply_virtual_support_overlay_without_overlay(
+def test_apply_virtual_supports_overlay_without_overlay(
     section_array: SectionArray,
     manipulation: Manipulation,
 ) -> None:
     raw_data = section_array._data.copy()
-    assert manipulation._apply_virtual_support_overlay(raw_data) is raw_data
+    assert manipulation._apply_virtual_supports_overlay(raw_data) is raw_data
 
 
-def test_apply_virtual_support_overlay_sets_ground_altitude(
+def test_apply_virtual_supports_overlay_sets_ground_altitude(
     section_array: SectionArray,
     manipulation: Manipulation,
 ) -> None:
     raw_data = section_array._data.copy()
     raw_data["ground_altitude"] = [0.0, 0.0, 0.0, 0.0]
-    manipulation._virtual_support_overlay = {1: _virtual_support(100.0)}
+    manipulation._virtual_supports_overlay = {1: _virtual_support(100.0)}
 
-    applied = manipulation._apply_virtual_support_overlay(raw_data)
+    applied = manipulation._apply_virtual_supports_overlay(raw_data)
 
     assert len(applied) == 5
     assert applied.loc[2, "name"] == "virtual_1"
