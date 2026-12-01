@@ -458,47 +458,7 @@ class PositionEngine(Observer, Notifier):
 
         return distance_dict_result
 
-    def get_group_points(self) -> GroupPoints:
-        spans_points: Points = self.coords_calculator.get_spans("section")
-        supports_points: Points = self.coords_calculator.get_supports()
-        insulators_points: Points = self.coords_calculator.get_insulators()
-
-        obstacles_points = None
-        additional_points = None
-        distances_dict = None
-
-        if (
-            hasattr(self, "obstacle_array")
-            and not self.obstacle_array.data_original.empty
-        ):
-            self.coords_calculator.compute_obstacle_coords()
-            obstacles_points = self.coords_calculator.obstacles_points
-
-        if (
-            hasattr(self, "additional_points_array")
-            and not self.additional_points_array.data_original.empty
-        ):
-            self.coords_calculator.compute_additional_points_coords()
-            additional_points = self.coords_calculator.additional_points
-
-        # Only compute distances if we have obstacles
-        if obstacles_points is not None or additional_points is not None:
-            distances_dict = {}
-            if obstacles_points is not None:
-                distances_dict.update(self.get_distances_from_obstacles())
-
-        return GroupPoints(
-            line_angle=self.coords_calculator.line_angle,
-            spans=spans_points,
-            supports=supports_points,
-            insulators=insulators_points,
-            obstacles=obstacles_points,
-            additional_points=additional_points,
-            distances=distances_dict,
-            virtual_supports_overlay=self.virtual_supports_overlay,
-        )
-
-    def get_group_points_merged(self) -> GroupPoints:
+    def get_group_points(self, merge_virtual_supports=True) -> GroupPoints:
         spans_points: Points = self.coords_calculator.get_spans("section")
         supports_points: Points = self.coords_calculator.get_supports()
         insulators_points: Points = self.coords_calculator.get_insulators()
@@ -531,7 +491,7 @@ class PositionEngine(Observer, Notifier):
         virtual_supports_overlay = self.virtual_supports_overlay
         line_angle = self.coords_calculator.line_angle
 
-        if len(virtual_supports_overlay) > 0:
+        if len(virtual_supports_overlay) > 0 and merge_virtual_supports:
             (
                 spans_points,
                 supports_points,
@@ -542,13 +502,9 @@ class PositionEngine(Observer, Notifier):
                 spans_points.coords,
                 supports_points.coords,
                 insulators_points.coords,
-                self.virtual_supports_overlay,
+                virtual_supports_overlay,
             )
-            if self.original_line_angle is not None:
-                line_angle = self.original_line_angle
-            else:
-                # compute manually?
-                raise NotImplementedError()
+            line_angle = self.original_line_angle
 
         return GroupPoints(
             line_angle=line_angle,
@@ -560,6 +516,7 @@ class PositionEngine(Observer, Notifier):
             distances=distances_dict,
             virtual_supports=virtual_supports,
             virtual_insulators=virtual_insulators,
+            virtual_supports_overlay=virtual_supports_overlay,
         )
 
     @staticmethod

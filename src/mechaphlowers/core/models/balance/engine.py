@@ -108,7 +108,7 @@ class BalanceEngine(Notifier):
         )
         self.original_line_angle: np.ndarray = (
             original_line_angle
-            if virtual_supports_overlay is not None
+            if original_line_angle is not None
             else section_array.data.line_angle.to_numpy()
         )
         self.reset(full=True)
