@@ -425,6 +425,10 @@ class PositionEngine(Observer, Notifier):
         distance_dict_result = {}
         # self.coord_calculator.compute_obstacle_coords()?
         obstacle_sparse_points = self.coords_calculator.obstacles_points
+        adapted_span_index = CoordsCalculator.original_span_index_to_expanded(
+            obstacle_sparse_points.span_index,
+            list(self.virtual_supports_overlay.keys()),
+        )
         # index of obstacle point among total points
         loop_index = 0
         for (
@@ -434,7 +438,7 @@ class PositionEngine(Observer, Notifier):
             current_distance_result = {}
             # create dict {0: DistanceResult, 1:: DistanceResult, ...} per obstacle
             for obstacle_coords in obstacle_coords_array:
-                span_index = obstacle_sparse_points.span_index[loop_index]
+                span_index = adapted_span_index[loop_index]
                 point_index = obstacle_sparse_points.point_index[loop_index]
                 try:
                     distance_result = self.point_distance(

@@ -480,14 +480,8 @@ class CoordsCalculator:
         # supports_ground_coords have new indexing that counts virtual supports
         # adapting the "span_index" variable to match the new indexing
         if self.virtual_supports_overlay:
-            nb_frame_to_add = []
-            vs_array = np.array(list(self.virtual_supports_overlay.keys()))
-            for element in span_index:
-                nb_frame_to_add.append(np.sum(vs_array < element))
-            # Possible to use this instead, but less readable
-            # nb_frame_to_add = np.searchsorted(vs_array, span_index, side="left")
-            vs_adapted_span_index = span_index + np.array(
-                nb_frame_to_add, dtype=int
+            vs_adapted_span_index = self.original_span_index_to_expanded(
+                span_index, list(self.virtual_supports_overlay.keys())
             )
         else:
             vs_adapted_span_index = span_index
@@ -498,8 +492,27 @@ class CoordsCalculator:
             z_rotated,
             self.supports_ground_coords[vs_adapted_span_index],
         )
+        # A solution would be to store vs_adapted_span_index in sparse_pts,
+        # to avoid post treatment for distances, but could bring other indexing issues
         sparse_pts.update_vectors(x_absolute, y_absolute, z_absolute)
         return sparse_pts
+
+    @staticmethod
+    def original_span_index_to_expanded(
+        span_index: np.ndarray, vs_list: list | np.ndarray
+    ):
+        """Converts an array of span_index from original indexing (without virtual supports)
+        to new indexing (with virtual supports)
+        """
+
+        nb_frame_to_add = []
+        vs_array = np.array(vs_list)
+        for element in span_index:
+            nb_frame_to_add.append(np.sum(vs_array < element))
+        vs_adapted_span_index = span_index + np.array(
+            nb_frame_to_add, dtype=int
+        )
+        return vs_adapted_span_index
 
     def get_attachments_coords(self):
         self.attachment_coords = get_attachment_coords(
