@@ -1549,3 +1549,34 @@ class TestSectionVirtualSupportsGraph:
             group_points.obstacles.coords,  # type: ignore[union-attr]
             expected_result,
         )
+
+    def test_virtual_support_obstacles_change_frame(self, study: SectionStudy):
+        study.solve_adjustment()
+        study.set_virtual_support(
+            {
+                1: {
+                    "x": 127.0,
+                    "y": 3.0,
+                    "z": 55.0,
+                    "insulator_length": 3.0,
+                    "insulator_mass": 500.0,
+                    "hanging_cable_point_from_left_support": 127.0,
+                }
+            }
+        )
+        study.solve_change_state(new_temperature=15.0)
+        study.position_engine.add_obstacle(
+            name="obs_2",
+            span_index=2,
+            coords=np.array([[0, 0, 0]]),
+            support_reference='left',
+        )
+        group_points = study.position_engine.get_group_points(
+            merge_virtual_supports=True
+        )
+        group_points_2 = group_points.change_frame(2)
+
+        np.testing.assert_almost_equal(
+            group_points_2.obstacles.coords[0],  # type: ignore[union-attr]
+            [0, 0, 0],
+        )

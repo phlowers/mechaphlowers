@@ -484,7 +484,8 @@ class CoordsCalculator:
             vs_array = np.array(list(self.virtual_supports_overlay.keys()))
             for element in span_index:
                 nb_frame_to_add.append(np.sum(vs_array < element))
-
+            # Possible to use this instead, but less readable
+            # nb_frame_to_add = np.searchsorted(vs_array, span_index, side="left")
             vs_adapted_span_index = span_index + np.array(
                 nb_frame_to_add, dtype=int
             )

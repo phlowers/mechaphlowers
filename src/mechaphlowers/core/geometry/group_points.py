@@ -47,8 +47,6 @@ class GroupPoints:
             if virtual_supports_overlay is not None
             else {}
         )
-        # indicates if merge_virtual_supports already has been run before
-        self._has_vs_merged = False
         self.virtual_supports = virtual_supports
         self.virtual_insulators = virtual_insulators
 

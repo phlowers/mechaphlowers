@@ -544,7 +544,7 @@ class PositionEngine(Observer, Notifier):
             insulators, true_indices_vs, axis=0
         )
         new_insulators = Points(deleted_insulators_coords)
-        # TODO: use boolean mask and 'supports[~mask]' instead?
+
         # Add virtual supports and insulators
         new_virtual_supports = Points(supports[true_indices_vs])
         new_virtual_insulators = Points(insulators[true_indices_vs])
