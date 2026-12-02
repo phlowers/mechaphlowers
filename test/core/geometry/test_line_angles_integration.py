@@ -107,7 +107,7 @@ def test_span_lengths_values(
         mock_span_model,
         mock_cable_loads,
         get_displacement,
-        {},
+        [],
         section_array.data.line_angle.to_numpy(),
     )
 

@@ -68,7 +68,7 @@ class PositionEngine(Observer, Notifier):
         self.span_model = balance_engine.balance_model.nodes_span_model
         self.cable_loads = balance_engine.cable_loads
         self.section_array = balance_engine.section_array
-        self.virtual_supports_overlay = balance_engine.virtual_supports_overlay
+        self.virtual_supports_list = balance_engine.virtual_supports_list
         self.original_line_angle = balance_engine.original_line_angle
         self.obstacle_array = ObstacleArray.build_empty_array()
         self.additional_points_array = ObstacleArray.build_empty_array()
@@ -79,7 +79,7 @@ class PositionEngine(Observer, Notifier):
             get_displacement=balance_engine.get_displacement,
             obstacle_array=self.obstacle_array,
             additional_points_array=self.additional_points_array,
-            virtual_supports_overlay=self.virtual_supports_overlay,
+            virtual_supports_list=self.virtual_supports_list,
             original_line_angle=self.original_line_angle,
         )
 
@@ -427,7 +427,7 @@ class PositionEngine(Observer, Notifier):
         obstacle_sparse_points = self.coords_calculator.obstacles_points
         adapted_span_index = CoordsCalculator.original_span_index_to_expanded(
             obstacle_sparse_points.span_index,
-            list(self.virtual_supports_overlay.keys()),
+            self.virtual_supports_list,
         )
         # index of obstacle point among total points
         loop_index = 0
@@ -492,10 +492,10 @@ class PositionEngine(Observer, Notifier):
             if obstacles_points is not None:
                 distances_dict.update(self.get_distances_from_obstacles())
 
-        virtual_supports_overlay = self.virtual_supports_overlay
+        virtual_supports_list = self.virtual_supports_list
         line_angle = self.coords_calculator.line_angle
 
-        if len(virtual_supports_overlay) > 0 and merge_virtual_supports:
+        if len(virtual_supports_list) > 0 and merge_virtual_supports:
             (
                 spans_points,
                 supports_points,
@@ -506,7 +506,7 @@ class PositionEngine(Observer, Notifier):
                 spans_points.coords,
                 supports_points.coords,
                 insulators_points.coords,
-                virtual_supports_overlay,
+                virtual_supports_list,
             )
             line_angle = self.original_line_angle
 
@@ -520,15 +520,18 @@ class PositionEngine(Observer, Notifier):
             distances=distances_dict,
             virtual_supports=virtual_supports,
             virtual_insulators=virtual_insulators,
-            virtual_supports_overlay=virtual_supports_overlay,
+            virtual_supports_list=virtual_supports_list,
         )
 
     @staticmethod
-    def _merge_group_points_data(spans, supports, insulators, vs_overlay):
+    def _merge_group_points_data(
+        spans: np.ndarray,
+        supports: np.ndarray,
+        insulators: np.ndarray,
+        vs_list: list,
+    ):
         true_indices_vs = (
-            np.array(sorted(vs_overlay.keys()), dtype=int)
-            + np.array(range(len(vs_overlay)))
-            + 1
+            np.array(vs_list, dtype=int) + np.array(range(len(vs_list))) + 1
         )
         # Spans
         modified_spans_coords = (

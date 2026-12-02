@@ -29,7 +29,7 @@ class GroupPoints:
         obstacles: SparsePoints | None = None,
         additional_points: SparsePoints | None = None,
         distances: dict[str, dict[int, DistanceResult]] | None = None,
-        virtual_supports_overlay: dict | None = None,
+        virtual_supports_list: list | None = None,
         virtual_supports: Points | None = None,
         virtual_insulators: Points | None = None,
     ):
@@ -42,10 +42,8 @@ class GroupPoints:
         # dictionary of DistanceResult (result of get_distances_from_obstacles)
         self.distances = distances
         self.current_frame = -1
-        self.virtual_supports_overlay = (
-            virtual_supports_overlay
-            if virtual_supports_overlay is not None
-            else {}
+        self.virtual_supports_list = (
+            virtual_supports_list if virtual_supports_list is not None else []
         )
         self.virtual_supports = virtual_supports
         self.virtual_insulators = virtual_insulators

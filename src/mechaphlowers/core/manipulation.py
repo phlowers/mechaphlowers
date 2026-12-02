@@ -754,7 +754,9 @@ class Manipulation:
             section_array=section_array,
             span_model_type=clean_engine.span_model_type,
             deformation_model_type=clean_engine.deformation_model_type,
-            virtual_supports_overlay=self._virtual_supports_overlay,
+            virtual_supports_list=sorted(
+                self._virtual_supports_overlay.keys()
+            ),
             original_line_angle=clean_engine.section_array.data[
                 "line_angle"
             ].to_numpy(),

@@ -318,7 +318,7 @@ class CoordsCalculator:
         span_model: ISpan,
         cable_loads: CableLoads,
         get_displacement: Callable[[], np.ndarray],
-        virtual_supports_overlay: dict,
+        virtual_supports_list: list,
         original_line_angle: np.ndarray,
         obstacle_array: ObstacleArray | None = None,
         additional_points_array: ObstacleArray | None = None,
@@ -343,7 +343,7 @@ class CoordsCalculator:
             get_displacement,
             obstacle_array,
             additional_points_array,
-            virtual_supports_overlay,
+            virtual_supports_list,
             original_line_angle,
         )
         self.reset()
@@ -356,7 +356,7 @@ class CoordsCalculator:
         get_displacement: Callable[[], np.ndarray],
         obstacle_array: ObstacleArray,
         additional_points_array: ObstacleArray,
-        virtual_supports_overlay: dict,
+        virtual_supports_list: list,
         original_line_angle: np.ndarray,
     ):
         self.cable_loads = cable_loads
@@ -365,7 +365,7 @@ class CoordsCalculator:
         self.get_displacement = get_displacement
         self.obstacle_array = obstacle_array
         self.additional_points_array = additional_points_array
-        self.virtual_supports_overlay = virtual_supports_overlay
+        self.virtual_supports_list = virtual_supports_list
         self.original_line_angle = original_line_angle
 
     def reset(self):
@@ -479,9 +479,9 @@ class CoordsCalculator:
 
         # supports_ground_coords have new indexing that counts virtual supports
         # adapting the "span_index" variable to match the new indexing
-        if self.virtual_supports_overlay:
+        if len(self.virtual_supports_list) > 0:
             vs_adapted_span_index = self.original_span_index_to_expanded(
-                span_index, list(self.virtual_supports_overlay.keys())
+                span_index, self.virtual_supports_list
             )
         else:
             vs_adapted_span_index = span_index
