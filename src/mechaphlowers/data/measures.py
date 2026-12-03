@@ -511,11 +511,14 @@ class PepParameterMeasure(ParameterMeasure):
         The 3 measured points should be close to the lowest point of the cable.
 
         Returns:
-            A tuple with the 3 estimated parameters (one for each measured point),
-            their mean, and the maximum relative error.
+            None
+
+        The computed parameter and the intermediate results are available through the `.parameter`, `.p1`, `.p2` and
+        `.p3` attributes. The maximum relative error (i.e. the maximum difference between the results computed from each
+        measured point) is available through the `.relative_error` attribute.
         """
         logger.debug("Start running PepParameterMeasure.measure_method()")
-        _, _, _, self._parameter, self.relative_error = pep(
+        self.p1, self.p2, self.p3, self._parameter, self.relative_error = pep(
             span_length, elevation_difference, x1, z1, x2, z2, x3, z3
         )
         logger.debug("PepParameterMeasure.measure_method() ended")

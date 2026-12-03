@@ -892,6 +892,9 @@ def test_pep_parameter_measure__ok() -> None:
         2104,
         atol=1.0,
     )
+    np.testing.assert_allclose(pep.p1, 2105, atol=1.0)
+    np.testing.assert_allclose(pep.p2, 2100, atol=1.0)
+    np.testing.assert_allclose(pep.p3, 2106, atol=1.0)
     np.testing.assert_equal(pep.validity, True)
     assert pep.relative_error < 0.005
 
@@ -914,6 +917,9 @@ def test_pep_parameter_measure__not_valid() -> None:
         2126,
         atol=1.0,
     )
+    np.testing.assert_allclose(pep.p1, 2172, atol=1.0)
+    np.testing.assert_allclose(pep.p2, 2100, atol=1.0)
+    np.testing.assert_allclose(pep.p3, 2106, atol=1.0)
     assert pep.relative_error > 0.005
     # Measure deemed not valid because the parameters computed from
     # each measure are two different.
