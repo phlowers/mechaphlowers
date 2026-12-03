@@ -69,6 +69,7 @@ class PositionEngine(Observer, Notifier):
         self.cable_loads = balance_engine.cable_loads
         self.section_array = balance_engine.section_array
         self.virtual_supports_list = balance_engine.virtual_supports_list
+        self.original_line_angle = balance_engine.original_line_angle
         self.obstacle_array = ObstacleArray.build_empty_array()
         self.additional_points_array = ObstacleArray.build_empty_array()
         self.coords_calculator = CoordsCalculator(
@@ -78,6 +79,8 @@ class PositionEngine(Observer, Notifier):
             get_displacement=balance_engine.get_displacement,
             obstacle_array=self.obstacle_array,
             additional_points_array=self.additional_points_array,
+            virtual_supports_list=self.virtual_supports_list,
+            original_line_angle=self.original_line_angle,
         )
 
     @property
@@ -422,6 +425,10 @@ class PositionEngine(Observer, Notifier):
         distance_dict_result = {}
         # self.coord_calculator.compute_obstacle_coords()?
         obstacle_sparse_points = self.coords_calculator.obstacles_points
+        adapted_span_index = CoordsCalculator.original_span_index_to_expanded(
+            obstacle_sparse_points.span_index,
+            self.virtual_supports_list,
+        )
         # index of obstacle point among total points
         loop_index = 0
         for (
@@ -431,7 +438,7 @@ class PositionEngine(Observer, Notifier):
             current_distance_result = {}
             # create dict {0: DistanceResult, 1:: DistanceResult, ...} per obstacle
             for obstacle_coords in obstacle_coords_array:
-                span_index = obstacle_sparse_points.span_index[loop_index]
+                span_index = adapted_span_index[loop_index]
                 point_index = obstacle_sparse_points.point_index[loop_index]
                 try:
                     distance_result = self.point_distance(
@@ -455,7 +462,7 @@ class PositionEngine(Observer, Notifier):
 
         return distance_dict_result
 
-    def get_group_points(self) -> GroupPoints:
+    def get_group_points(self, merge_virtual_supports=True) -> GroupPoints:
         spans_points: Points = self.coords_calculator.get_spans("section")
         supports_points: Points = self.coords_calculator.get_supports()
         insulators_points: Points = self.coords_calculator.get_insulators()
@@ -463,12 +470,13 @@ class PositionEngine(Observer, Notifier):
         obstacles_points = None
         additional_points = None
         distances_dict = None
-
+        virtual_supports = None
+        virtual_insulators = None
         if (
             hasattr(self, "obstacle_array")
             and not self.obstacle_array.data_original.empty
         ):
-            self.coords_calculator.compute_obstacle_coords()
+            self.coords_calculator.compute_obstacle_coords()  # add argument true indices here?
             obstacles_points = self.coords_calculator.obstacles_points
 
         if (
@@ -484,16 +492,103 @@ class PositionEngine(Observer, Notifier):
             if obstacles_points is not None:
                 distances_dict.update(self.get_distances_from_obstacles())
 
+        virtual_supports_list = self.virtual_supports_list
+        line_angle = self.coords_calculator.line_angle
+
+        if len(virtual_supports_list) > 0 and merge_virtual_supports:
+            (
+                spans_points,
+                supports_points,
+                insulators_points,
+                virtual_supports,
+                virtual_insulators,
+            ) = self._merge_group_points_data(
+                spans_points.coords,
+                supports_points.coords,
+                insulators_points.coords,
+                virtual_supports_list,
+            )
+            line_angle = self.original_line_angle
+
         return GroupPoints(
-            line_angle=self.coords_calculator.line_angle,
+            line_angle=line_angle,
             spans=spans_points,
             supports=supports_points,
             insulators=insulators_points,
             obstacles=obstacles_points,
             additional_points=additional_points,
             distances=distances_dict,
-            virtual_supports_list=self.virtual_supports_list,
+            virtual_supports=virtual_supports,
+            virtual_insulators=virtual_insulators,
+            virtual_supports_list=virtual_supports_list,
         )
+
+    @staticmethod
+    def _merge_group_points_data(
+        spans: np.ndarray,
+        supports: np.ndarray,
+        insulators: np.ndarray,
+        vs_list: list,
+    ):
+        true_indices_vs = (
+            np.array(vs_list, dtype=int) + np.array(range(len(vs_list))) + 1
+        )
+        # Spans
+        modified_spans_coords = (
+            PositionEngine._reformat_spans_virtual_supports(
+                spans, true_indices_vs
+            )
+        )
+        new_spans = Points(modified_spans_coords)
+
+        # Supports
+        deleted_supports_coords = np.delete(supports, true_indices_vs, axis=0)
+
+        new_supports = Points(deleted_supports_coords)
+
+        # Insulators
+        deleted_insulators_coords = np.delete(
+            insulators, true_indices_vs, axis=0
+        )
+        new_insulators = Points(deleted_insulators_coords)
+
+        # Add virtual supports and insulators
+        new_virtual_supports = Points(supports[true_indices_vs])
+        new_virtual_insulators = Points(insulators[true_indices_vs])
+
+        return (
+            new_spans,
+            new_supports,
+            new_insulators,
+            new_virtual_supports,
+            new_virtual_insulators,
+        )
+
+    @staticmethod
+    def _reformat_spans_virtual_supports(
+        spans_coords: np.ndarray, true_indices_vs: np.ndarray
+    ) -> np.ndarray:
+        """Transform spans coords with virtual supports separating spans, into merged spans coords:
+        spans with virtual supports are considered as 1 span (and not 2)
+        """
+        for span_index in true_indices_vs:
+            extracted_spans = np.take(
+                spans_coords, [span_index - 1, span_index], axis=0
+            )
+            new_span = extracted_spans.reshape(
+                1, extracted_spans.shape[1] * 2, 3
+            )
+            # Take one value every two points, for adjusting array length
+            # The point of the virtual support will always be taken, because this point is duplicated
+            new_span_resized = new_span[0][::2]
+            # But we need the last point because it is the attachement point
+            new_span_resized[-1] = new_span[0][-1]
+            spans_coords[span_index - 1] = new_span_resized
+            # add new span, and remove the useless one
+        modified_spans_coords = np.delete(
+            spans_coords, true_indices_vs, axis=0
+        )
+        return modified_spans_coords
 
     # ── String representations ────────────────────────────────────────────────
 
