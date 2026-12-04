@@ -829,6 +829,7 @@ def param_calibration(
         section_array (SectionArray): Section array
         cable_array (CableArray): Cable array
         span_index (int): index of the span to compute the parameter for
+        sagging_temperature (float): temperature at which the parameter is computed. Defaults to 15.0 degrees Celsius.
     """
 
     logger.debug("Start running param_calibration()")
