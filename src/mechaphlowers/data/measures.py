@@ -532,7 +532,7 @@ class PepParameterMeasure(ParameterMeasure):
     def validity(self):
         return self.relative_error < self.validity_criteria
 
-    def check_validity(self) -> float:
+    def check_validity(self):
         return self.validity
 
 
