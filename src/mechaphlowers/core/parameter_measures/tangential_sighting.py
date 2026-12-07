@@ -193,7 +193,7 @@ def compute_parameter__array(
         distance: distance between the left support and the sighting device (horizontal projection). Positive if the
             sighting device is between the supports, negative if it is left of the left support.
 
-    All angles are in radians and are not oriented. They must be comprised between 0 and Pi.
+    All angles are in radians and are not oriented. They must be between 0 and Pi.
 
     Returns:
         Computed parameters (as an array).
@@ -202,7 +202,7 @@ def compute_parameter__array(
         ShapeError:
             if arguments are arrays with different shapes,
         InputAngleNotInRangeError:
-            if any of the angles is not comprised between 0 and Pi,
+            if any of the angles is not between 0 and Pi,
         MechaphlowersValueError:
             if angle_to_cable_tangent is zero,
             if span_length is negative or zero,
@@ -274,7 +274,8 @@ def compute_parameter__array(
         return sighted_slope - slope
 
     def f_prime_approx(parameter):
-        return f(parameter + 1) - f(parameter)
+        step = 1
+        return (f(parameter + step) - f(parameter)) / step
 
     result = newton_solver_wrapper(
         f,
@@ -355,7 +356,7 @@ def _tangent_point_coordinates(
         elevation_difference=elevation_difference,
         parameter=parameter,
     )
-    x_m = span_model._x_m  # TODO: define public accessor
+    x_m = span_model.x_m
     z_m = span_model.z_one_point(x_m)
     x = -x_m + parameter * np.asinh(slope)
     z = -z_m + span_model.z_one_point(x + x_m)
@@ -405,14 +406,14 @@ def compute_parameter__scalar(
         distance: distance between the left support and the sighting device (horizontal projection). Positive if the
             sighting device is between the supports, negative if it is left of the left support.
 
-    All angles are in radians and are not oriented. They must be comprised between 0 and Pi.
+    All angles are in radians and are not oriented. They must be between 0 and Pi.
 
     Returns:
         Computed parameter.
 
     Raises:
         InputAngleNotInRangeError:
-            if any of the angles is not comprised between 0 and Pi,
+            if any of the angles is not between 0 and Pi,
         MechaphlowersValueError:
             if angle_to_cable_tangent is zero,
             if span_length is negative or zero,
@@ -493,13 +494,13 @@ def compute_tangent_angle__array(
     """Compute the angle between the vertical and the tangent to the cable, seen from the sighting device.
 
     All angles, including the result, are in radians and are not oriented.
-    Input angles must be comprised between 0 and Pi.
+    Input angles must be between 0 and Pi.
 
     Raises:
         ShapeError:
             if arguments are arrays with different shapes,
         InputAngleNotInRangeError:
-            if any of the angles is not comprised between 0 and Pi,
+            if any of the angles is not between 0 and Pi,
         MechaphlowersValueError:
             if parameter is negative or zero,
             if span_length is negative or zero,
@@ -550,7 +551,7 @@ def compute_tangent_angle__array(
     )
     # Coordinates of the left hanging point
     # in the cable frame.
-    x_m = span_model._x_m  # TODO: define public accessor
+    x_m = span_model.x_m
     z_m = span_model.z_one_point(x_m)
 
     # x and z relative to the left hanging point
@@ -562,7 +563,8 @@ def compute_tangent_angle__array(
         return slope(x) - _sighted_slope(x, z, corrected_height, distance)
 
     def f_prime_approx(x: np.ndarray) -> np.ndarray:
-        return f(x + 1) - f(x)
+        step = 1
+        return (f(x + step) - f(x)) / step
 
     # TODO: Add relaxation method?
     # x_tangent relative to the left hanging point
@@ -598,11 +600,11 @@ def compute_tangent_angle__scalar(
     """Compute the angle between the vertical and the tangent to the cable, seen from the sighting device.
 
     All angles, including the result, are in radians and are not oriented.
-    Input angles must be comprised between 0 and Pi.
+    Input angles must be between 0 and Pi.
 
     Raises:
         InputAngleNotInRangeError:
-            if any of the angles is not comprised between 0 and Pi,
+            if any of the angles is not between 0 and Pi,
         MechaphlowersValueError:
             if parameter is negative or zero,
             if span_length is negative or zero,

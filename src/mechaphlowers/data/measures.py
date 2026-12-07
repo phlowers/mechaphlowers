@@ -603,7 +603,7 @@ class TangentialSightingParameterMeasure(ParameterMeasure):
                 sighting device is between the supports, negative if it is left of the left support.
             angle_unit (str): unit of the angles. Default is "grad".
 
-        All angles are not oriented. They must be comprised between 0 and Pi rad (0 and 200 grad).
+        All angles are not oriented. They must be between 0 and Pi rad (0 and 200 grad).
 
         Returns:
             None. The computed parameter is available through the `parameter` property.
