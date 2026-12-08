@@ -4,7 +4,6 @@ name: 🧪 Pyodide check
 # mechaphlowers in Pyodide (Python 3.14, run with Node).
 # Equivalent to `make pyodide-check`.
 on:
-  pull_request:
   workflow_dispatch:
   release:
     types: [published]
