@@ -15,6 +15,10 @@ from mechaphlowers.core.geometry.position_engine import PositionEngine
 from mechaphlowers.core.models.balance.engine import BalanceEngine
 from mechaphlowers.core.models.cable.thermal import ThermalEngine
 from mechaphlowers.core.models.guying import Guying
+from mechaphlowers.core.parameter_measures.tangential_sighting import (
+    compute_tangent_angle__array,
+    compute_tangent_angle__scalar,
+)
 from mechaphlowers.data.catalog.catalog import sample_cable_catalog
 from mechaphlowers.data.geography.helpers import lambert93_to_gps
 from mechaphlowers.data.measures import (
@@ -67,4 +71,6 @@ __all__ = [
     "GeoLocator",
     "lambert93_to_gps",
     "ArrayTools",
+    "compute_tangent_angle__array",
+    "compute_tangent_angle__scalar",
 ]

@@ -115,7 +115,7 @@ def _compute_parameter_from_one_point(
             elevation_difference=np.array([elevation_difference]),
             parameter=np.array([parameter]),
         )
-        x_m_in_cable_frame = span_model._x_m  # TODO: define public accessor
+        x_m_in_cable_frame = span_model.x_m
         z_m_in_cable_frame = span_model.z_one_point(x_m_in_cable_frame)
 
         x_in_cable_frame = x + x_m_in_cable_frame
