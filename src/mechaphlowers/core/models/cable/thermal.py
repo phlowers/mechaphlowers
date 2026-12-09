@@ -286,7 +286,7 @@ class ThermalForecastArray:
 
 
 def check_inputs(
-    **kwargs: npt.NDArray[np.integer | np.floating | np.datetime64],
+    **kwargs: npt.NDArray[np.integer | np.floating | np.datetime64] | None,
 ) -> tuple[
     dict[str, npt.NDArray[np.integer | np.floating | np.datetime64]], int
 ]:
@@ -294,6 +294,8 @@ def check_inputs(
 
     Ensures all inputs are numpy arrays with the same size. Also ensures that
     nebulosities (if given) are in the right range.
+
+    If given argument is None, will not be present in the returned dictionary
 
     Args:
         **kwargs: Input parameters as numpy arrays.
@@ -308,16 +310,20 @@ def check_inputs(
         TypeError: If any input is not a numpy array.
     """
     if len(kwargs) == 0:
-        return kwargs, 0
+        return kwargs, 0  # type: ignore[return-value]
 
     array_length: int | None = None
+    keys_to_remove = set()
 
     for key, value in kwargs.items():
+        # Will remove argument if value is None
+        if value is None:
+            keys_to_remove.add(key)
+            continue
         if not isinstance(value, np.ndarray):
             raise TypeError(
                 f"Expected numpy array for '{key}', got {type(value).__name__}."
             )
-
         # Track and validate the length of array inputs
         if array_length is None:
             array_length = value.size
@@ -326,9 +332,10 @@ def check_inputs(
                 f"All array inputs must have the same length. "
                 f"Expected {array_length}, got {value.size} for {key}."
             )
-
+    for key in keys_to_remove:
+        kwargs.pop(key)
     if "nebulosity" in kwargs:
-        check_nebulosity_range(kwargs["nebulosity"])
+        check_nebulosity_range(kwargs["nebulosity"])  # type: ignore[arg-type]
 
     return kwargs, array_length  # type: ignore
 
@@ -380,11 +387,14 @@ class ThermalEngine:
         intensity: np.ndarray,
         ambient_temp: np.ndarray,
         wind_speed: np.ndarray,
-        wind_angle: np.ndarray,
         nebulosity: np.ndarray,
+        wind_azimuth: np.ndarray | None = None,
+        wind_attack_angle: np.ndarray | None = None,
         solar_irradiance: np.ndarray | None = None,
     ):
         """Set input parameters for thermal calculations.
+
+        Either wind_azimuth or wind_attack_angle should be given. If both are given, wind_attack_angle will override
 
         Args:
             cable_array (CableArray): An instance of CableArray containing cable properties.
@@ -396,44 +406,37 @@ class ThermalEngine:
             intensity (np.ndarray): Current intensity values.
             ambient_temp (np.ndarray): Ambient temperature values.
             wind_speed (np.ndarray): Wind speed values in m/s
-            wind_angle (np.ndarray): Wind angle values in degrees, clockwise from North.
             nebulosity (np.ndarray): Nebulosity level (ints from 0 to 8). 8 is the most clouded.
+            wind_angle (np.ndarray | None): Wind angle values in degrees, clockwise from North.
+            wind_attack_angle (np.ndarray | None): Wind attack angle with the cable in degrees.
             solar_irradiance (np.ndarray | None): Solar irradiance values (optional). Defaults to None.
         """
-        # Handle optional solar_irradiance - create NaN array if not provided
-        if solar_irradiance is None:
-            solar_irradiance = np.full_like(latitude, np.nan, dtype=np.float64)
+        if wind_azimuth is None and wind_attack_angle is None:
+            raise AttributeError(
+                "wind_azimuth or wind_attack_angle should be given"
+            )
+        # Convert into radians, becaus thermohl wants radians
+        if wind_attack_angle is not None:
+            wind_attack_angle = np.deg2rad(wind_attack_angle)
 
         # Normalize and validate all input parameters
+        # The keys are named as expected in thermohl
         inputs, self._len = check_inputs(
             latitude=latitude,
             longitude=longitude,
             altitude=altitude,
-            azimuth=azimuth,
+            cable_azimuth=azimuth,
             datetime_utc=datetime_utc,
-            intensity=intensity,
-            ambient_temp=ambient_temp,
+            transit=intensity,
+            ambient_temperature=ambient_temp,
             wind_speed=wind_speed,
-            wind_angle=wind_angle,
             nebulosity=nebulosity,
-            solar_irradiance=solar_irradiance,
+            wind_azimuth=wind_azimuth,
+            wind_attack_angle=wind_attack_angle,
+            measured_global_radiation=solar_irradiance,
         )
+        self.dict_input = inputs
 
-        self.dict_input = {
-            "measured_global_radiation": inputs["solar_irradiance"],
-            "latitude": inputs["latitude"],
-            "longitude": inputs["longitude"],
-            "altitude": inputs["altitude"],
-            "cable_azimuth": inputs["azimuth"],
-            "datetime_utc": inputs["datetime_utc"],
-            "ambient_temperature": inputs["ambient_temp"],
-            "wind_speed": inputs["wind_speed"],  # wind speed (m.s**-1)
-            "wind_azimuth": inputs[
-                "wind_angle"
-            ],  # wind angle (deg, 0 means north)
-            "nebulosity": inputs["nebulosity"],
-            "transit": inputs["intensity"],
-        }
         self.dict_input.update(
             self._build_cable_dict_input(cable_array, self._len),
         )

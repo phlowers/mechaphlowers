@@ -42,7 +42,7 @@ def thermal_engine_3_spans(cable_array_AM600: CableArray) -> ThermalEngine:
         intensity=np.array([100.0, 1000.0, 1000.0]),
         ambient_temp=np.array([15.0, 15.0, 15.0]),
         wind_speed=np.array([10.0, 1.0, 1.0]),
-        wind_angle=np.array(
+        wind_azimuth=np.array(
             [
                 90.0,
                 90.0,
@@ -76,7 +76,7 @@ def thermal_engine_3_spans_narcisse(
         intensity=np.array([100.0, 1000.0, 1000.0]),
         ambient_temp=np.array([15.0, 15.0, 15.0]),
         wind_speed=np.array([10.0, 1.0, 1.0]),
-        wind_angle=np.array(
+        wind_azimuth=np.array(
             [
                 90.0,
                 90.0,
@@ -107,7 +107,7 @@ def test_thermohl_cable_temp_arrays(cable_array_AM600: CableArray):
         intensity=np.array([100.0, 100.0]),
         ambient_temp=np.array([15.0, 15.0]),
         wind_speed=np.array([0.0, 10.0]),
-        wind_angle=np.array(
+        wind_azimuth=np.array(
             [
                 90.0,
                 90.0,
@@ -133,7 +133,7 @@ def test_thermohl_cable_temp_arrays(cable_array_AM600: CableArray):
         intensity=np.array([100.0, 100.0]),
         ambient_temp=np.array([15.0, 15.0]),
         wind_speed=np.array([0.0, 0.0]),
-        wind_angle=np.array(
+        wind_azimuth=np.array(
             [
                 90.0,
                 90.0,
@@ -143,6 +143,68 @@ def test_thermohl_cable_temp_arrays(cable_array_AM600: CableArray):
     )
     # expected 2 output rows, got 1 thl issue
     assert thermal_engine.steady_intensity().data.shape[0] == 1
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_thermohl_cable_temp_wind_attack(cable_array_AM600: CableArray):
+    thermal_engine = ThermalEngine()
+
+    thermal_engine.set(
+        cable_array_AM600,
+        latitude=np.array([45.0, 44.0]),
+        longitude=np.array([0.0, 0.0]),
+        altitude=np.array([0.0, 0.0]),
+        azimuth=np.array([0.0, 20.0]),
+        datetime_utc=np.array(
+            [
+                np.datetime64("2026-03-21T12:00"),
+                np.datetime64("2026-03-21T12:00"),
+            ]
+        ),
+        intensity=np.array([100.0, 100.0]),
+        ambient_temp=np.array([15.0, 15.0]),
+        wind_speed=np.array([5.0, 10.0]),
+        wind_azimuth=np.array(
+            [
+                90.0,
+                70.0,
+            ]
+        ),
+        nebulosity=np.array([1, 2]),
+    )
+
+    temperature_azimuth = thermal_engine.steady_temperature().data[
+        "average_temperature"
+    ]
+
+    thermal_engine.set(
+        cable_array_AM600,
+        latitude=np.array([45.0, 44.0]),
+        longitude=np.array([0.0, 0.0]),
+        altitude=np.array([0.0, 0.0]),
+        azimuth=np.array([0.0, 20.0]),
+        datetime_utc=np.array(
+            [
+                np.datetime64("2026-03-21T12:00"),
+                np.datetime64("2026-03-21T12:00"),
+            ]
+        ),
+        intensity=np.array([100.0, 100.0]),
+        ambient_temp=np.array([15.0, 15.0]),
+        wind_speed=np.array([5.0, 10.0]),
+        wind_attack_angle=np.array(
+            [
+                90.0,
+                50.0,
+            ]
+        ),
+        nebulosity=np.array([1, 2]),
+    )
+    temperature_attack_angle = thermal_engine.steady_temperature().data[
+        "average_temperature"
+    ]
+
+    np.testing.assert_allclose(temperature_attack_angle, temperature_azimuth)
 
 
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
@@ -364,7 +426,7 @@ def test_wrong_array_length(cable_array_AM600: CableArray):
             intensity=np.array([100.0, 100.0]),
             ambient_temp=np.array([15.0, 15.0]),
             wind_speed=np.array([10.0, 10.0]),
-            wind_angle=np.array(
+            wind_azimuth=np.array(
                 [
                     90.0,
                     90.0,
@@ -435,7 +497,7 @@ def test_transient_thermal(cable_array_AM600: CableArray):
         intensity=np.array([100.0, 100.0, 100.0]),
         ambient_temp=np.array([15.0, 15.0, 15.0]),
         wind_speed=np.array([10.0, 10.0, 0.0]),
-        wind_angle=np.array(
+        wind_azimuth=np.array(
             [
                 90.0,
                 80.0,
@@ -507,7 +569,7 @@ def test_nebulosity_variation(cable_array_AM600: CableArray):
         intensity=np.array([100.0, 100.0, 100.0]),
         ambient_temp=np.array([15.0, 15.0, 15.0]),
         wind_speed=np.array([10.0, 10.0, 10.0]),
-        wind_angle=np.array(
+        wind_azimuth=np.array(
             [
                 90.0,
                 90.0,
