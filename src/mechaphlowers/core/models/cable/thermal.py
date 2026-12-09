@@ -20,6 +20,7 @@ from thermohl.power.rte.solar_heating import (  # type: ignore
     estimate_nebulosity,
 )
 
+from mechaphlowers.data.units import Q_
 from mechaphlowers.entities.arrays import CableArray
 from mechaphlowers.entities.errors import (
     InvalidNebulosity,
@@ -286,17 +287,18 @@ class ThermalForecastArray:
 
 
 def check_inputs(
-    **kwargs: npt.NDArray[np.integer | np.floating | np.datetime64],
+    **kwargs: npt.NDArray[np.integer | np.floating | np.datetime64] | None,
 ) -> tuple[
-    dict[str, npt.NDArray[np.integer | np.floating | np.datetime64]], int
+    dict[str, npt.NDArray[np.integer | np.floating | np.datetime64] | None],
+    int,
 ]:
     """Validate input parameters.
 
     Ensures all inputs are numpy arrays with the same size. Also ensures that
-    nebulosities (if given) are in the right range.
+    nebulosity data (if given) is in the right range.
 
     Args:
-        **kwargs: Input parameters as numpy arrays.
+        **kwargs: Input parameters as numpy arrays. Optional parameters (as defined below) may be None.
 
     Returns:
         tuple: A tuple containing:
@@ -310,9 +312,18 @@ def check_inputs(
     if len(kwargs) == 0:
         return kwargs, 0
 
+    optional_keys = {
+        "wind_azimuth",
+        "wind_attack_angle",
+        "measured_global_radiation",
+    }
+
     array_length: int | None = None
 
     for key, value in kwargs.items():
+        if value is None and key in optional_keys:
+            continue
+
         if not isinstance(value, np.ndarray):
             raise TypeError(
                 f"Expected numpy array for '{key}', got {type(value).__name__}."
@@ -327,8 +338,9 @@ def check_inputs(
                 f"Expected {array_length}, got {value.size} for {key}."
             )
 
-    if "nebulosity" in kwargs:
-        check_nebulosity_range(kwargs["nebulosity"])
+    nebulosity = kwargs.get("nebulosity", None)
+    if nebulosity is not None:
+        check_nebulosity_range(nebulosity)
 
     return kwargs, array_length  # type: ignore
 
@@ -380,11 +392,16 @@ class ThermalEngine:
         intensity: np.ndarray,
         ambient_temp: np.ndarray,
         wind_speed: np.ndarray,
-        wind_angle: np.ndarray,
         nebulosity: np.ndarray,
+        wind_azimuth: np.ndarray | None = None,
+        wind_attack_angle: np.ndarray | None = None,
         solar_irradiance: np.ndarray | None = None,
     ):
         """Set input parameters for thermal calculations.
+
+        Either wind_azimuth or wind_attack_angle should be given. If both are given, wind_attack_angle will override
+        wind_azimuth.
+        Careful: wind_attack_angle argument is expected to be given in degrees, but it is stored in radians.
 
         Args:
             cable_array (CableArray): An instance of CableArray containing cable properties.
@@ -396,44 +413,36 @@ class ThermalEngine:
             intensity (np.ndarray): Current intensity values.
             ambient_temp (np.ndarray): Ambient temperature values.
             wind_speed (np.ndarray): Wind speed values in m/s
-            wind_angle (np.ndarray): Wind angle values in degrees, clockwise from North.
             nebulosity (np.ndarray): Nebulosity level (ints from 0 to 8). 8 is the most clouded.
+            wind_azimuth (np.ndarray | None): Wind angle values in degrees, clockwise from North.
+            wind_attack_angle (np.ndarray | None): Wind attack angle with the cable in degrees.
             solar_irradiance (np.ndarray | None): Solar irradiance values (optional). Defaults to None.
         """
         # Handle optional solar_irradiance - create NaN array if not provided
         if solar_irradiance is None:
             solar_irradiance = np.full_like(latitude, np.nan, dtype=np.float64)
 
+        # Convert into radians, because thermohl wants radians
+        if wind_attack_angle is not None:
+            wind_attack_angle = Q_(wind_attack_angle, "deg").to("rad").m
+
         # Normalize and validate all input parameters
+        # The keys are named as expected by thermohl
         inputs, self._len = check_inputs(
             latitude=latitude,
             longitude=longitude,
             altitude=altitude,
-            azimuth=azimuth,
+            cable_azimuth=azimuth,
             datetime_utc=datetime_utc,
-            intensity=intensity,
-            ambient_temp=ambient_temp,
+            transit=intensity,
+            ambient_temperature=ambient_temp,
             wind_speed=wind_speed,
-            wind_angle=wind_angle,
             nebulosity=nebulosity,
-            solar_irradiance=solar_irradiance,
+            wind_azimuth=wind_azimuth,
+            wind_attack_angle=wind_attack_angle,
+            measured_global_radiation=solar_irradiance,
         )
-
-        self.dict_input = {
-            "measured_global_radiation": inputs["solar_irradiance"],
-            "latitude": inputs["latitude"],
-            "longitude": inputs["longitude"],
-            "altitude": inputs["altitude"],
-            "cable_azimuth": inputs["azimuth"],
-            "datetime_utc": inputs["datetime_utc"],
-            "ambient_temperature": inputs["ambient_temp"],
-            "wind_speed": inputs["wind_speed"],  # wind speed (m.s**-1)
-            "wind_azimuth": inputs[
-                "wind_angle"
-            ],  # wind angle (deg, 0 means north)
-            "nebulosity": inputs["nebulosity"],
-            "transit": inputs["intensity"],
-        }
+        self.dict_input = inputs
         self.dict_input.update(
             self._build_cable_dict_input(cable_array, self._len),
         )
@@ -511,7 +520,7 @@ class ThermalEngine:
     def load(self):
         """Load or reload the thermal model, and checks the shape of the input parameters.
         Can be used if the input parameters are modified without using set()."""
-        check_inputs(**self.dict_input)
+        self.dict_input, self._len = check_inputs(**self.dict_input)
         self._load()
 
     def _load(self):
@@ -732,19 +741,6 @@ class ThermalEngine:
             return_converged=True,
         )
         return NebulosityResults(*results)
-
-    @property
-    def wind_cable_angle(self) -> np.ndarray:
-        """Compute the angle between wind and cable direction.
-
-        Triggers ambient_wind_speed mode in models.
-
-        Returns:
-            Angle in degrees between wind direction and cable azimuth.
-        """
-        return self.compute_wind_attack_angle(
-            self.dict_input["cable_azimuth"], self.dict_input["wind_azimuth"]
-        )
 
     @staticmethod
     def compute_wind_attack_angle(

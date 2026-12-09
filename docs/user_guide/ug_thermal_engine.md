@@ -57,7 +57,7 @@ thermal_engine.set(
     intensity=np.array([500.0]),  # Current in Amperes
     ambient_temp=np.array([15.0]),  # Ambient temperature in Celsius
     wind_speed=np.array([10.0]),  # Wind speed in m/s
-    wind_angle=np.array([90.0]),  # Wind direction angle (degrees from north)
+    wind_azimuth=np.array([90.0]),  # Wind azimuth (degrees from north)
     nebulosity=np.array([0]),  # Nebulosity level (int from 0 to 8)
     solar_irradiance=None,  # Optional: solar radiation (W/m²)
 )
@@ -76,7 +76,8 @@ thermal_engine.set(
 | `intensity` | np.ndarray | Amperes | Electrical current through the cable |
 | `ambient_temp` | np.ndarray | °C | Ambient air temperature |
 | `wind_speed` | np.ndarray | m/s | Wind speed magnitude |
-| `wind_angle` | np.ndarray | degrees | Wind direction (0°=North, 90°=East) |
+| `wind_azimuth` | np.ndarray | degrees | Wind direction (0°=North, 90°=East). Not needed if `wind_attack_angle` is provided. In fact it's ignored if the latter is provided. |
+| `wind_attack_angle` | np.ndarray | degrees | Angle between the wind and the cable. Not needed if `wind_azimuth` is provided. Overrides the latter if both are provided. |
 | `nebulosity` | np.ndarray | 0-8 | Nebulosity level: from 0 (not cloudy at all) to 8 (very cloudy) |
 | `solar_irradiance` | np.ndarray \| None | W/m² | Solar radiation (optional, auto-calculated if None) |
 
@@ -97,7 +98,7 @@ thermal_engine.set(
     intensity=np.array([500.0]),
     ambient_temp=np.array([15.0]),
     wind_speed=np.array([10.0]),
-    wind_angle=np.array([90.0]),
+    wind_azimuth=np.array([90.0]),
     nebulosity=np.array([0]),
 )
 
@@ -126,7 +127,7 @@ thermal_engine.set(
     intensity=np.array([500.0, 600.0, 700.0]),
     ambient_temp=np.array([15.0, 18.0, 20.0]),
     wind_speed=np.array([10.0, 5.0, 15.0]),
-    wind_angle=np.array([90.0, 90.0, 90.0]),
+    wind_azimuth=np.array([90.0, 90.0, 90.0]),
     nebulosity=np.array([0, 0, 0]),
 )
 
@@ -236,7 +237,7 @@ thermal_engine.set(
     intensity=np.array([500.0, 600.0]),
     ambient_temp=np.array([15.0, 18.0]),
     wind_speed=np.array([10.0, 8.0]),
-    wind_angle=np.array([90.0, 90.0]),
+    wind_azimuth=np.array([90.0, 90.0]),
 )
 
 # Update specific parameters (must be numpy arrays of same length)
@@ -249,19 +250,7 @@ result = thermal_engine.steady_temperature()
 print("Updated results:", result.data)
 ```
 
-### 7. Wind-Cable Angle Calculation
-
-Automatically compute the angle between wind direction and cable orientation:
-
-```python
-# This property is calculated based on azimuth and wind_angle
-wind_cable_angle = thermal_engine.wind_cable_angle
-print(f"Wind-cable angle: {wind_cable_angle}°")
-```
-
-This is important because wind cooling effectiveness depends on the wind direction relative to the cable.
-
-### 8. String Representations
+### 7. String Representations
 
 Inspect engine configuration using string representations:
 
@@ -278,7 +267,7 @@ print(repr(thermal_engine))
 print(f"Number of conditions: {len(thermal_engine)}")
 ```
 
-### 9. Solar radiations
+### 8. Solar radiations
 
 Compute diffuse radiation, beam radiation and their sum:
 
