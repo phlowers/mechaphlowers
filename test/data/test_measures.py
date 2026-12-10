@@ -876,7 +876,7 @@ def test_tangential_sighting_check_validity__multi_element_array_error() -> (
 
 
 def test_pep_parameter_measure__ok() -> None:
-    pep = PepParameterMeasure()
+    pep = PepParameterMeasure(threshold_active=False)
     pep(
         466.067,
         -1.560,
@@ -897,11 +897,14 @@ def test_pep_parameter_measure__ok() -> None:
     np.testing.assert_allclose(pep.p3, 2106, atol=1.0)
     np.testing.assert_equal(pep.validity, True)
     assert pep.relative_error < 0.005
+    assert pep.uncertainty() == pytest.approx(
+        pep.relative_error * pep.parameter
+    )
 
 
 def test_pep_parameter_measure__not_valid() -> None:
     measure_error = 50
-    pep = PepParameterMeasure()
+    pep = PepParameterMeasure(threshold_active=False)
     pep(
         span_length=466.067,
         elevation_difference=-1.560,
@@ -924,6 +927,33 @@ def test_pep_parameter_measure__not_valid() -> None:
     # Measure deemed not valid because the parameters computed from
     # each measure are two different.
     assert not pep.validity
+    assert pep.uncertainty() == pytest.approx(
+        pep.relative_error * pep.parameter
+    )
+
+
+def test_pep_uncertainty_threshold(monkeypatch) -> None:
+    monkeypatch.setattr(
+        options.measure_uncertainty.pep, "threshold_active", True
+    )
+    pep = PepParameterMeasure()
+    pep(466.067, -1.560, 198.332, -13.288, 205.037, -13.444, 298.816, -12.879)
+    validity = pep.validity
+
+    assert pep.uncertainty() == pytest.approx(0.02 * pep.parameter)
+    assert pep.validity == validity
+
+    pep.threshold_active = False
+    assert pep.uncertainty() == pytest.approx(
+        pep.relative_error * pep.parameter
+    )
+
+
+@pytest.mark.parametrize("threshold_active", [False, True])
+def test_pep_uncertainty_before_measurement(threshold_active: bool) -> None:
+    pep = PepParameterMeasure(threshold_active=threshold_active)
+    with pytest.raises(MeasurementDataNotAvailable):
+        pep.uncertainty()
 
 
 def test_pep_parameter_measure__error(

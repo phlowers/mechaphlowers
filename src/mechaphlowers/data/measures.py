@@ -528,6 +528,25 @@ class PepParameterMeasure(ParameterMeasure):
     def parameter(self) -> float:
         return self._parameter
 
+    def uncertainty(self) -> np.ndarray | float:
+        """Return the absolute uncertainty of the PEP parameter.
+
+        By default, this is the maximum pairwise relative error between the
+        three parameter estimates multiplied by their mean. If
+        `threshold_active` is True, `threshold_value * parameter` is returned
+        instead. The threshold does not affect validity.
+
+        Raises:
+            MeasurementDataNotAvailable: If measure_method() has not been called first.
+        """
+        if not hasattr(self, '_parameter'):
+            raise MeasurementDataNotAvailable(
+                "measure_method() must be called before uncertainty()."
+            )
+        if self.threshold_active:
+            return self._threshold_uncertainty()
+        return self.relative_error * self.parameter
+
     @property
     def validity(self):
         return self.relative_error < self.validity_criteria

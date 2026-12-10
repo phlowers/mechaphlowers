@@ -127,12 +127,16 @@ print(result["number_non_valid_values"])       # draws that failed validity
 !!! note
     `measure_method()` (or calling the object directly) must be invoked before `uncertainty()`. A `MeasurementDataNotAvailable` error (a `ValueError`) is raised otherwise.
 
+### PEP uncertainty
+
+After a PEP measurement, `PepParameterMeasure.uncertainty()` returns `relative_error * parameter`: the maximum pairwise relative error between the three parameter estimates multiplied by their mean. It raises `MeasurementDataNotAvailable` if called before a measurement.
+
 ### Static uncertainty threshold
 
-Instead of running the uncertainty calculation, you can use a static uncertainty, expressed as a fraction of the parameter. This is available on both `PapotoParameterMeasure` (replaces the Monte Carlo) and `TangentialSightingParameterMeasure` (replaces the GUM calculation).
+Instead of running the uncertainty calculation, you can use a static uncertainty, expressed as a fraction of the parameter. This is available on `PapotoParameterMeasure` (replaces the Monte Carlo), `TangentialSightingParameterMeasure` (replaces the GUM calculation), and `PepParameterMeasure` (replaces the relative-error calculation).
 
 - `threshold_active`: if `True`, `uncertainty()` skips the calculation and returns `threshold_value * parameter`. Default: `False`.
-- `threshold_value`: relative uncertainty (`0.01` means 1% of the parameter). Default: `0.01`.
+- `threshold_value`: relative uncertainty (`0.01` means 1% of the parameter). Default: `0.02` for PEP and `0.01` for PAPOTO and tangential sighting.
 
 ```python
 papoto.threshold_active = True
@@ -141,7 +145,7 @@ papoto.threshold_value = 0.02
 papoto.uncertainty()  # 0.02 * papoto.parameter (scalar, or array if the inputs are arrays)
 ```
 
-Defaults are defined per class in `options.measure_uncertainty.papoto` and `options.measure_uncertainty.tangential_sighting` (`threshold_value` and `threshold_active`), read when the object is created. Setting a property on an instance overrides the default for that instance.
+Defaults are defined per class in `options.measure_uncertainty.papoto`, `options.measure_uncertainty.pep`, and `options.measure_uncertainty.tangential_sighting` (`threshold_value` and `threshold_active`), read when the object is created. Setting a property on an instance overrides the default for that instance.
 
 !!! note
     Only the uncertainty is bypassed. The parameter and the validity are computed as usual. `uncertainty()` of `PapotoParameterMeasure` always returns a number or an array: either `2 * std_parameter_valid_values` (Monte Carlo) or `threshold_value * parameter` (threshold active). Use `monte_carlo_uncertainty()` to get the full dictionary of statistics.
