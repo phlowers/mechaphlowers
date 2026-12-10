@@ -106,6 +106,10 @@ class InvalidNebulosity(MechaphlowersValueError):
     """Raised when nebulosity is not in the range [0-8]."""
 
 
+class ThermalEngineNotSet(AttributeError):
+    """Raised when a ThermalEngine method is called, but attributes are not set."""
+
+
 class MechaphlowersTypeError(TypeError):
     """Raised when a function is called with incompatible types."""
 

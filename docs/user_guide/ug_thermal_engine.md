@@ -57,7 +57,7 @@ thermal_engine.set(
     intensity=np.array([500.0]),  # Current in Amperes
     ambient_temp=np.array([15.0]),  # Ambient temperature in Celsius
     wind_speed=np.array([10.0]),  # Wind speed in m/s
-    wind_angle=np.array([90.0]),  # Wind direction angle (degrees from north)
+    wind_azimuth=np.array([90.0]),  # Wind direction angle (degrees from north)
     nebulosity=np.array([0]),  # Nebulosity level (int from 0 to 8)
     solar_irradiance=None,  # Optional: solar radiation (W/m²)
 )
@@ -76,7 +76,8 @@ thermal_engine.set(
 | `intensity` | np.ndarray | Amperes | Electrical current through the cable |
 | `ambient_temp` | np.ndarray | °C | Ambient air temperature |
 | `wind_speed` | np.ndarray | m/s | Wind speed magnitude |
-| `wind_angle` | np.ndarray | degrees | Wind direction (0°=North, 90°=East) |
+| `wind_azimuth` | np.ndarray | degrees | Wind direction (0°=North, 90°=East) |
+| `wind_attack_angle` | np.ndarray | degrees | Wind angle with the cable. Overrides `wind_azimuth` |
 | `nebulosity` | np.ndarray | 0-8 | Nebulosity level: from 0 (not cloudy at all) to 8 (very cloudy) |
 | `solar_irradiance` | np.ndarray \| None | W/m² | Solar radiation (optional, auto-calculated if None) |
 
@@ -97,7 +98,7 @@ thermal_engine.set(
     intensity=np.array([500.0]),
     ambient_temp=np.array([15.0]),
     wind_speed=np.array([10.0]),
-    wind_angle=np.array([90.0]),
+    wind_azimuth=np.array([90.0]),
     nebulosity=np.array([0]),
 )
 
@@ -126,7 +127,7 @@ thermal_engine.set(
     intensity=np.array([500.0, 600.0, 700.0]),
     ambient_temp=np.array([15.0, 18.0, 20.0]),
     wind_speed=np.array([10.0, 5.0, 15.0]),
-    wind_angle=np.array([90.0, 90.0, 90.0]),
+    wind_azimuth=np.array([90.0, 90.0, 90.0]),
     nebulosity=np.array([0, 0, 0]),
 )
 
@@ -236,7 +237,7 @@ thermal_engine.set(
     intensity=np.array([500.0, 600.0]),
     ambient_temp=np.array([15.0, 18.0]),
     wind_speed=np.array([10.0, 8.0]),
-    wind_angle=np.array([90.0, 90.0]),
+    wind_azimuth=np.array([90.0, 90.0]),
 )
 
 # Update specific parameters (must be numpy arrays of same length)

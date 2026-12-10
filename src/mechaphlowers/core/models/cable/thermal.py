@@ -20,9 +20,11 @@ from thermohl.power.rte.solar_heating import (  # type: ignore
     estimate_nebulosity,
 )
 
+from mechaphlowers.data.units import Q_
 from mechaphlowers.entities.arrays import CableArray
 from mechaphlowers.entities.errors import (
     InvalidNebulosity,
+    ThermalEngineNotSet,
     UncertaintyNotAvailable,
 )
 from mechaphlowers.utils import Number, check_inputs_are_numbers
@@ -396,6 +398,8 @@ class ThermalEngine:
 
         Either wind_azimuth or wind_attack_angle should be given. If both are given, wind_attack_angle will override
 
+        Careful: wind_attack_angle argument is expected to be given in degrees, but it is stored in radians.
+
         Args:
             cable_array (CableArray): An instance of CableArray containing cable properties.
             latitude (np.ndarray): Latitude values.
@@ -407,7 +411,7 @@ class ThermalEngine:
             ambient_temp (np.ndarray): Ambient temperature values.
             wind_speed (np.ndarray): Wind speed values in m/s
             nebulosity (np.ndarray): Nebulosity level (ints from 0 to 8). 8 is the most clouded.
-            wind_angle (np.ndarray | None): Wind angle values in degrees, clockwise from North.
+            wind_azimuth (np.ndarray | None): Wind angle values in degrees, clockwise from North.
             wind_attack_angle (np.ndarray | None): Wind attack angle with the cable in degrees.
             solar_irradiance (np.ndarray | None): Solar irradiance values (optional). Defaults to None.
         """
@@ -415,9 +419,9 @@ class ThermalEngine:
             raise AttributeError(
                 "wind_azimuth or wind_attack_angle should be given"
             )
-        # Convert into radians, becaus thermohl wants radians
+        # Convert into radians, because thermohl wants radians
         if wind_attack_angle is not None:
-            wind_attack_angle = np.deg2rad(wind_attack_angle)
+            wind_attack_angle = Q_(wind_attack_angle, "deg").to("rad").m
 
         # Normalize and validate all input parameters
         # The keys are named as expected in thermohl
@@ -745,9 +749,17 @@ class ThermalEngine:
         Returns:
             Angle in degrees between wind direction and cable azimuth.
         """
-        return self.compute_wind_attack_angle(
-            self.dict_input["cable_azimuth"], self.dict_input["wind_azimuth"]
-        )
+        if "wind_attack_angle" in self.dict_input:
+            return Q_(self.dict_input["wind_attack_angle"], "rad").to("deg").m
+        elif "wind_azimuth" in self.dict_input:
+            return self.compute_wind_attack_angle(
+                self.dict_input["cable_azimuth"],
+                self.dict_input["wind_azimuth"],
+            )
+        else:
+            raise ThermalEngineNotSet(
+                "wind_attack_angle or wind_azimuth are required. Use ThermalEngine.set() method"
+            )
 
     @staticmethod
     def compute_wind_attack_angle(
