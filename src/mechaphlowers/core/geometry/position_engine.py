@@ -423,7 +423,6 @@ class PositionEngine(Observer, Notifier):
         """
 
         distance_dict_result = {}
-        # self.coord_calculator.compute_obstacle_coords()?
         obstacle_sparse_points = self.coords_calculator.obstacles_points
         adapted_span_index = CoordsCalculator.original_span_index_to_expanded(
             obstacle_sparse_points.span_index,
@@ -476,7 +475,7 @@ class PositionEngine(Observer, Notifier):
             hasattr(self, "obstacle_array")
             and not self.obstacle_array.data_original.empty
         ):
-            self.coords_calculator.compute_obstacle_coords()  # add argument true indices here?
+            self.coords_calculator.compute_obstacle_coords()
             obstacles_points = self.coords_calculator.obstacles_points
 
         if (
