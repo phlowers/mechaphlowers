@@ -52,7 +52,7 @@ class Manipulation:
         self._section_array = section_array
         self._support_overlay: dict[int, dict[str, float]] = {}
         self._rope_or_chain_overlay: dict[int, dict] = {}
-        self._virtual_support_overlay: dict[int, dict] = {}
+        self._virtual_supports_overlay: dict[int, dict] = {}
         n_supports = len(self._section_array._data)
         self._shifting_distance_support: np.ndarray = np.zeros(
             n_supports, dtype=np.float64
@@ -82,7 +82,7 @@ class Manipulation:
 
     @property
     def has_virtual_support(self) -> bool:
-        return len(self._virtual_support_overlay) > 0
+        return len(self._virtual_supports_overlay) > 0
 
     @property
     def has_shifting(self) -> bool:
@@ -237,9 +237,9 @@ class Manipulation:
         should_expand = (
             expand if expand is not None else self.has_virtual_support
         )
-        if should_expand and self._virtual_support_overlay:
+        if should_expand and self._virtual_supports_overlay:
             for offset, span_idx in enumerate(
-                sorted(self._virtual_support_overlay.keys())
+                sorted(self._virtual_supports_overlay.keys())
             ):
                 # The virtual node splits span_idx into left (same index) and
                 # right (new index at span_idx + offset + 1).  The shift stays
@@ -482,7 +482,7 @@ class Manipulation:
                     f"hanging_cable_point_from_left_support={hcp} is out of range ({x_lower}, {x_upper}) for span {span_idx}"
                 )
 
-        self._virtual_support_overlay = virtual_support
+        self._virtual_supports_overlay = virtual_support
         logger.debug(f"Virtual support overlay updated: {virtual_support}")
 
     def reset_virtual_support(self) -> None:
@@ -494,12 +494,12 @@ class Manipulation:
             >>> manip.set_virtual_support({...})
             >>> manip.reset_virtual_support()
         """
-        if len(self._virtual_support_overlay) == 0:
+        if len(self._virtual_supports_overlay) == 0:
             logger.debug(
                 "reset_virtual_support called but no virtual support was added."
             )
             return
-        self._virtual_support_overlay = {}
+        self._virtual_supports_overlay = {}
         logger.debug("Virtual support overlay cleared.")
 
     def reset_all(self) -> None:
@@ -607,7 +607,7 @@ class Manipulation:
 
         # Virtual support insertion
         if self.has_virtual_support:
-            raw_data = self._apply_virtual_support_overlay(
+            raw_data = self._apply_virtual_supports_overlay(
                 raw_data, input_units
             )
 
@@ -627,7 +627,7 @@ class Manipulation:
             applied.append(f"rope_overlay={self._rope_or_chain_overlay}")
         if self.has_virtual_support:
             applied.append(
-                f"virtual_support_overlay={list(self._virtual_support_overlay.keys())}"
+                f"virtual_supports_overlay={list(self._virtual_supports_overlay.keys())}"
             )
         if self.has_modified_cable:
             applied.append(
@@ -658,8 +658,8 @@ class Manipulation:
         has_default_length = (
             len(span_loads.load_position) == len(self._section_array.data) - 1
         )
-        if self._virtual_support_overlay and has_default_length:
-            sorted_span_indices = sorted(self._virtual_support_overlay.keys())
+        if self._virtual_supports_overlay and has_default_length:
+            sorted_span_indices = sorted(self._virtual_supports_overlay.keys())
             for offset, span_idx in enumerate(sorted_span_indices):
                 effective_idx = span_idx + offset
                 # no load if adding a virtual support in the middle of the span
@@ -693,12 +693,12 @@ class Manipulation:
             raise InvalidManipulationIndex(
                 f"Span index {span_index} is out of range [0, {n_spans - 1}]"
             )
-        if len(self._virtual_support_overlay) == 0:
+        if len(self._virtual_supports_overlay) == 0:
             return span_index
-        if span_index in self._virtual_support_overlay:
+        if span_index in self._virtual_supports_overlay:
             return None
         n_inserted_before = sum(
-            1 for idx in self._virtual_support_overlay if idx < span_index
+            1 for idx in self._virtual_supports_overlay if idx < span_index
         )
         return span_index + n_inserted_before
 
@@ -754,7 +754,12 @@ class Manipulation:
             section_array=section_array,
             span_model_type=clean_engine.span_model_type,
             deformation_model_type=clean_engine.deformation_model_type,
-            virtual_supports_list=list(self._virtual_support_overlay.keys()),
+            virtual_supports_list=sorted(
+                self._virtual_supports_overlay.keys()
+            ),
+            original_line_angle=clean_engine.section_array.data[
+                "line_angle"
+            ].to_numpy(),
         )
 
         # Propagate clean engine's solved node state to the target engine so
@@ -796,17 +801,17 @@ class Manipulation:
         Returns:
             Expanded L_ref array with additional entries for virtual spans.
         """
-        if len(self._virtual_support_overlay) == 0:
+        if len(self._virtual_supports_overlay) == 0:
             return initial_L_ref
 
         n_spans = int(initial_L_ref.shape[0])
         hanging_points = np.zeros(n_spans, dtype=np.float64)
         impacted_spans = np.zeros(n_spans, dtype=bool)
 
-        for span_idx in sorted(self._virtual_support_overlay.keys()):
+        for span_idx in sorted(self._virtual_supports_overlay.keys()):
             if 0 <= span_idx < n_spans:
                 hanging_points[span_idx] = float(
-                    self._virtual_support_overlay[span_idx][
+                    self._virtual_supports_overlay[span_idx][
                         "hanging_cable_point_from_left_support"
                     ]
                 )
@@ -843,12 +848,12 @@ class Manipulation:
         Returns:
             Expanded state vector (size ``2 * (n_original_nodes + n_virtual)``).
         """
-        if len(self._virtual_support_overlay) == 0:
+        if len(self._virtual_supports_overlay) == 0:
             return state_vector
 
         result = state_vector.copy()
         for offset, span_idx in enumerate(
-            sorted(self._virtual_support_overlay.keys())
+            sorted(self._virtual_supports_overlay.keys())
         ):
             # Virtual node is inserted at position span_idx + offset + 1 in
             # the expanded node list (after the left support of that span).
@@ -887,22 +892,22 @@ class Manipulation:
             return value
         return float(Q_(value, target).to(inp).magnitude)
 
-    def _apply_virtual_support_overlay(
+    def _apply_virtual_supports_overlay(
         self,
         raw_data: pd.DataFrame,
         input_units: dict | None = None,
     ) -> pd.DataFrame:
         """Insert virtual support rows into *raw_data* (in input units)."""
 
-        if len(self._virtual_support_overlay) == 0:
+        if len(self._virtual_supports_overlay) == 0:
             logger.warning(
-                "_apply_virtual_support_overlay called but no virtual support overlay is set; returning original data."
+                "_apply_virtual_supports_overlay called but no virtual support overlay is set; returning original data."
             )
             return raw_data
-        sorted_span_indices = sorted(self._virtual_support_overlay.keys())
+        sorted_span_indices = sorted(self._virtual_supports_overlay.keys())
         # should be rad
         for offset, span_idx in enumerate(sorted_span_indices):
-            virtual_support = self._virtual_support_overlay[span_idx]
+            virtual_support = self._virtual_supports_overlay[span_idx]
             effective_idx = span_idx + offset
 
             x = self._to_input(

@@ -318,6 +318,8 @@ class CoordsCalculator:
         span_model: ISpan,
         cable_loads: CableLoads,
         get_displacement: Callable[[], np.ndarray],
+        virtual_supports_list: list,
+        original_line_angle: np.ndarray,
         obstacle_array: ObstacleArray | None = None,
         additional_points_array: ObstacleArray | None = None,
         **_,
@@ -341,6 +343,8 @@ class CoordsCalculator:
             get_displacement,
             obstacle_array,
             additional_points_array,
+            virtual_supports_list,
+            original_line_angle,
         )
         self.reset()
 
@@ -352,6 +356,8 @@ class CoordsCalculator:
         get_displacement: Callable[[], np.ndarray],
         obstacle_array: ObstacleArray,
         additional_points_array: ObstacleArray,
+        virtual_supports_list: list,
+        original_line_angle: np.ndarray,
     ):
         self.cable_loads = cable_loads
         self.section_array = section_array
@@ -359,6 +365,8 @@ class CoordsCalculator:
         self.get_displacement = get_displacement
         self.obstacle_array = obstacle_array
         self.additional_points_array = additional_points_array
+        self.virtual_supports_list = virtual_supports_list
+        self.original_line_angle = original_line_angle
 
     def reset(self):
         span_length = self.section_array.data.span_length.to_numpy()
@@ -454,8 +462,12 @@ class CoordsCalculator:
         self, array: ObstacleArray, sparse_pts: SparsePoints
     ) -> SparsePoints:
         local_obstacles_coords = array.get_coords()
-        azimuth_line = np.cumsum(self.line_angle)
+        # using original line_angle and indices, before factoring in virtual_supports
+        # if no virtual_support, everything is the same
+        azimuth_line = np.cumsum(self.original_line_angle)
         span_index = array.data["span_index"].to_numpy()
+
+        # override this span_index if virtual_supports?
         azimuth_line_obstacles = azimuth_line[span_index]
 
         rotated_coords = rotation_quaternion_same_axis(
@@ -464,34 +476,43 @@ class CoordsCalculator:
             rotation_axis=np.array([0, 0, 1]),
         )
         x_rotated, y_rotated, z_rotated = rotated_coords.T
+
+        # supports_ground_coords have new indexing that counts virtual supports
+        # adapting the "span_index" variable to match the new indexing
+        if len(self.virtual_supports_list) > 0:
+            vs_adapted_span_index = self.original_span_index_to_expanded(
+                span_index, self.virtual_supports_list
+            )
+        else:
+            vs_adapted_span_index = span_index
+
         x_absolute, y_absolute, z_absolute = translate_to_absolute_frame(
             x_rotated,
             y_rotated,
             z_rotated,
-            self.supports_ground_coords[span_index],
+            self.supports_ground_coords[vs_adapted_span_index],
         )
+        # A solution would be to store vs_adapted_span_index in sparse_pts,
+        # to avoid post treatment for distances, but could bring other indexing issues
         sparse_pts.update_vectors(x_absolute, y_absolute, z_absolute)
         return sparse_pts
 
-        # -------OLD VERSION------
-        # Bug when first angle on first support: because of cable_to_localsection_frame()
-        # x, y, z = self.obstacle_array.get_vectors()
-        # azimuth_line = np.cumsum(self.line_angle)
-        # span_index = self.obstacle_array.data["span_index"].to_numpy()
-        # azimuth_line_obstacles = azimuth_line[span_index]
-        # x_rotated, y_rotated, z_rotated = cable_to_localsection_frame(
-        #     x, y, z, azimuth_line_obstacles
-        # )
-        # x_absolute, y_absolute, z_absolute = translate_to_absolute_frame(
-        #     x_rotated,
-        #     y_rotated,
-        #     z_rotated,
-        #     self.supports_ground_coords[span_index],
-        # )
-        # self.obstacles_points.update_vectors(
-        #     x_absolute, y_absolute, z_absolute
-        # )
-        # return self.obstacles_points
+    @staticmethod
+    def original_span_index_to_expanded(
+        span_index: np.ndarray, vs_list: list | np.ndarray
+    ):
+        """Converts an array of span_index from original indexing (without virtual supports)
+        to new indexing (with virtual supports)
+        """
+
+        nb_frame_to_add = []
+        vs_array = np.array(vs_list)
+        for element in span_index:
+            nb_frame_to_add.append(np.sum(vs_array < element))
+        vs_adapted_span_index = span_index + np.array(
+            nb_frame_to_add, dtype=int
+        )
+        return vs_adapted_span_index
 
     def get_attachments_coords(self):
         self.attachment_coords = get_attachment_coords(
