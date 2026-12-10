@@ -896,7 +896,7 @@ def test_pep_parameter_measure__ok() -> None:
     np.testing.assert_allclose(pep.p2, 2100, atol=1.0)
     np.testing.assert_allclose(pep.p3, 2106, atol=1.0)
     np.testing.assert_equal(pep.validity, True)
-    assert pep.relative_error < 0.005
+    np.testing.assert_allclose(pep.relative_error, 0.002892, atol=0.00001)
     assert pep.uncertainty() == pytest.approx(
         pep.relative_error * pep.parameter
     )
@@ -925,7 +925,7 @@ def test_pep_parameter_measure__not_valid() -> None:
     np.testing.assert_allclose(pep.p3, 2106, atol=1.0)
     assert pep.relative_error > 0.005
     # Measure deemed not valid because the parameters computed from
-    # each measure are two different.
+    # each measure are too different.
     assert not pep.validity
     assert pep.uncertainty() == pytest.approx(
         pep.relative_error * pep.parameter
