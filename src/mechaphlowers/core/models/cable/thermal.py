@@ -316,10 +316,15 @@ def check_inputs(
 
     array_length: int | None = None
     keys_to_remove = set()
+    optional_keys = {
+        "wind_azimuth",
+        "wind_attack_angle",
+        "measured_global_radiation",
+    }
 
     for key, value in kwargs.items():
         # Will remove argument if value is None
-        if value is None:
+        if value is None and key in optional_keys:
             keys_to_remove.add(key)
             continue
         if not isinstance(value, np.ndarray):
