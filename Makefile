@@ -77,7 +77,7 @@ pyodide-resolve: .uv
 .PHONY: pyodide-build  ## Build the wheel installed in Pyodide
 pyodide-build: .uv
 	@rm -rf $(pyodide_dist)
-	uv build --wheel --python $(pyodide_python) --out-dir $(pyodide_dist)
+	uv build --wheel --python "$(pyodide_python)" --out-dir $(pyodide_dist)
 
 .PHONY: pyodide-test  ## Install the built wheel in Pyodide (Node) and run the tests
 pyodide-test:
