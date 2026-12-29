@@ -29,7 +29,9 @@ class GroupPoints:
         obstacles: SparsePoints | None = None,
         additional_points: SparsePoints | None = None,
         distances: dict[str, dict[int, DistanceResult]] | None = None,
-        virtual_supports_list: list[int] | None = None,
+        virtual_supports_list: list | None = None,
+        virtual_supports: Points | None = None,
+        virtual_insulators: Points | None = None,
     ):
         self.line_angle = line_angle
         self.spans = spans
@@ -43,6 +45,8 @@ class GroupPoints:
         self.virtual_supports_list = (
             virtual_supports_list if virtual_supports_list is not None else []
         )
+        self.virtual_supports = virtual_supports
+        self.virtual_insulators = virtual_insulators
 
     @property
     def all_points(self) -> dict[str, PointsT]:
@@ -55,6 +59,8 @@ class GroupPoints:
             "insulators": self.insulators,
             "obstacles": self.obstacles,
             "additional_points": self.additional_points,
+            "virtual_supports": self.virtual_supports,
+            "virtual_insulators": self.virtual_insulators,
         }
         """
         result_dict = {}
@@ -64,74 +70,13 @@ class GroupPoints:
             "insulators",
             "obstacles",
             "additional_points",
+            "virtual_supports",
+            "virtual_insulators",
         ]
         for name, points in self.__dict__.items():
             if points is not None and name in attributes_points:
                 result_dict[name] = points
         return result_dict
-
-    def all_points_virtual_separated(self) -> dict[str, PointsT]:
-        """Same than all_points, but spans with virtual supports are merged
-
-        {
-            "spans": self.spans,
-            "supports": self.supports,
-            "insulators": self.insulators,
-            "obstacles": self.obstacles,
-            "additional_points": self.additional_points,
-            "virtual_supports": virtual_supports,
-            "virtual_insulators": virtual_insulators,
-        }
-        """
-        result_dict = deepcopy(self.all_points)  # type: ignore[arg-type]
-        if len(self.virtual_supports_list) > 0:
-            # careful to indices
-            spans_coords = result_dict["spans"].coords
-            # virtual_supports_array are the indices of the virtual supports BEFORE adding them
-            # true indices are the position of the virtual supports AFTER adding them
-            true_indices_vs = (
-                np.array(sorted(self.virtual_supports_list), dtype=int)
-                + np.array(range(len(self.virtual_supports_list)))
-                + 1
-            )
-            for span_index in true_indices_vs:
-                extracted_spans = np.take(
-                    spans_coords, [span_index - 1, span_index], axis=0
-                )
-                new_span = extracted_spans.reshape(
-                    1, extracted_spans.shape[1] * 2, 3
-                )
-                # Take one value every two points, for adjusting array length
-                # The point of the virtual support will always be taken, because this point is duplicated
-                new_span_resized = new_span[0][::2]
-                # But we need the last point because it is the attachement point
-                new_span_resized[-1] = new_span[0][-1]
-                spans_coords[span_index - 1] = new_span_resized
-                # add new span, and remove the useless one
-            modified_spans_coords = np.delete(
-                spans_coords, true_indices_vs, axis=0
-            )
-            result_dict["spans"] = Points(modified_spans_coords)  # type: ignore[assignment]
-
-            supports_coords = result_dict["supports"].coords
-            deleted_supports_coords = np.delete(
-                supports_coords, true_indices_vs, axis=0
-            )
-            result_dict["supports"] = Points(deleted_supports_coords)  # type: ignore[assignment]
-            virtual_supports_coords = supports_coords[true_indices_vs]
-            result_dict["virtual_supports"] = Points(virtual_supports_coords)  # type: ignore[assignment]
-
-            insulators_coords = result_dict["insulators"].coords
-            deleted_insulators_coords = np.delete(
-                insulators_coords, true_indices_vs, axis=0
-            )
-            result_dict["insulators"] = Points(deleted_insulators_coords)  # type: ignore[assignment]
-            virtual_insulators_coords = insulators_coords[true_indices_vs]
-            result_dict["virtual_insulators"] = Points(  # type: ignore[assignment]
-                virtual_insulators_coords
-            )
-
-        return result_dict  # type: ignore[return-value]
 
     def get_aspect_ratio(
         self,
@@ -149,6 +94,8 @@ class GroupPoints:
         )
 
     # add inplace argument?
+    # works correctly now, but maybe is overkill to copy each time
+    # is currently a copy because it is technically easier
     def change_frame(self, frame_index=-1) -> GroupPoints:
         """Change frame of all objects: supports, insulators, spans, obstacles and distances.
 
